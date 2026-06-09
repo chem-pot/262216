@@ -1,0 +1,1269 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>화학 평형 시뮬레이션</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Malgun Gothic', sans-serif;
+            background: linear-gradient(135deg, #1a1a2e, #16213e, #0f3460);
+            min-height: 100vh;
+            color: #fff;
+        }
+        .header {
+            text-align: center;
+            padding: 20px;
+            background: rgba(255,255,255,0.05);
+            border-bottom: 2px solid rgba(255,255,255,0.1);
+        }
+        .header h1 {
+            font-size: 2em;
+            background: linear-gradient(90deg, #00d2ff, #7b2ff7);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 5px;
+        }
+        .header p { color: #aaa; font-size: 0.9em; }
+
+        .btn-container {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            padding: 20px;
+            flex-wrap: wrap;
+        }
+        .reaction-btn {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 0.9em;
+            font-weight: bold;
+            transition: all 0.3s;
+            color: white;
+        }
+        .btn-water { background: linear-gradient(135deg, #2980b9, #6dd5fa); }
+        .btn-nacl  { background: linear-gradient(135deg, #f7971e, #ffd200); color:#333; }
+        .btn-no2   { background: linear-gradient(135deg, #c0392b, #e74c3c); }
+        .reaction-btn.active {
+            transform: scale(1.07);
+            box-shadow: 0 0 22px rgba(255,255,255,0.45);
+        }
+
+        .main-content {
+            display: flex;
+            gap: 20px;
+            padding: 20px;
+            max-width: 1500px;
+            margin: 0 auto;
+            flex-wrap: wrap;
+        }
+        .simulation-area { flex: 2; min-width: 320px; }
+
+        /* ── 반응식 박스 ── */
+        .equation-box {
+            background: rgba(255,255,255,0.08);
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 15px;
+            padding: 18px 20px;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+        .equation-box h2 { font-size: 1em; color: #aaa; margin-bottom: 12px; }
+        .chemical-equation {
+            font-size: 1.45em;
+            font-weight: bold;
+            color: #fff;
+            margin-bottom: 8px;
+            line-height: 1.5;
+        }
+        .eq-forward { color: #00d2ff; }
+        .eq-reverse { color: #ff6b6b; }
+        .eq-arrow   { color: #ffd200; margin: 0 8px; }
+        .equation-desc { font-size: 0.82em; color: #aaa; }
+
+        /* ── 열에너지 태그 ── */
+        .energy-tags {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            margin-top: 10px;
+            flex-wrap: wrap;
+        }
+        .energy-tag {
+            padding: 4px 14px;
+            border-radius: 20px;
+            font-size: 0.8em;
+            font-weight: bold;
+        }
+        .tag-exo  { background: rgba(255,107,107,0.2); border:1px solid #ff6b6b; color:#ff6b6b; }
+        .tag-endo { background: rgba(56,239,125,0.2);  border:1px solid #38ef7d; color:#38ef7d; }
+
+        /* ── 온도 컨트롤 ── */
+        .temp-control {
+            background: rgba(255,255,255,0.07);
+            border: 1px solid rgba(255,255,255,0.18);
+            border-radius: 15px;
+            padding: 18px 20px;
+            margin-bottom: 15px;
+        }
+        .temp-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 14px;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .temp-header h3 { font-size: 1em; color: #fff; }
+        .temp-display {
+            font-size: 1.6em;
+            font-weight: bold;
+            padding: 4px 16px;
+            border-radius: 10px;
+            transition: background 0.4s, color 0.4s;
+        }
+        .temp-slider-wrap {
+            position: relative;
+            margin-bottom: 10px;
+        }
+        .temp-bar-bg {
+            height: 10px;
+            border-radius: 5px;
+            background: linear-gradient(to right, #4fc3f7, #81d4fa, #fff176, #ff8a65, #e53935);
+            margin-bottom: 6px;
+        }
+        input[type=range]#tempSlider {
+            width: 100%;
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            margin: 0;
+        }
+        input[type=range]#tempSlider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 22px; height: 22px;
+            border-radius: 50%;
+            background: #fff;
+            border: 3px solid #ffd700;
+            cursor: pointer;
+            box-shadow: 0 0 8px rgba(255,215,0,0.7);
+            margin-top: -6px;
+        }
+        input[type=range]#tempSlider::-webkit-slider-runnable-track {
+            height: 10px;
+            border-radius: 5px;
+            background: linear-gradient(to right, #4fc3f7, #81d4fa, #fff176, #ff8a65, #e53935);
+        }
+        .temp-labels {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.78em;
+            color: #aaa;
+            margin-top: 2px;
+        }
+        .temp-btn-row {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+            margin-top: 10px;
+            flex-wrap: wrap;
+        }
+        .temp-btn {
+            padding: 7px 16px;
+            border: none;
+            border-radius: 15px;
+            cursor: pointer;
+            font-size: 0.82em;
+            font-weight: bold;
+            transition: all 0.2s;
+            color: #fff;
+        }
+        .temp-btn:hover { transform: scale(1.06); }
+        .btn-cool   { background: linear-gradient(135deg,#4fc3f7,#0288d1); }
+        .btn-normal { background: linear-gradient(135deg,#78909c,#455a64); }
+        .btn-hot    { background: linear-gradient(135deg,#ff8a65,#e53935); }
+
+        /* ── 평형 이동 알림 ── */
+        .shift-alert {
+            display: none;
+            padding: 10px 16px;
+            border-radius: 10px;
+            font-size: 0.88em;
+            font-weight: bold;
+            text-align: center;
+            margin-top: 10px;
+            animation: fadeIn 0.5s;
+        }
+        @keyframes fadeIn { from{opacity:0;transform:translateY(4px)} to{opacity:1;transform:translateY(0)} }
+        .shift-forward { background:rgba(56,239,125,0.15); border:1px solid #38ef7d; color:#38ef7d; }
+        .shift-reverse { background:rgba(255,107,107,0.15); border:1px solid #ff6b6b; color:#ff6b6b; }
+
+        /* ── 컨트롤 버튼 ── */
+        .controls {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+        }
+        .ctrl-btn {
+            padding: 10px 22px;
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 0.88em;
+            font-weight: bold;
+            transition: all 0.2s;
+        }
+        .ctrl-btn:hover { transform: scale(1.05); }
+        .btn-start { background: linear-gradient(135deg,#11998e,#38ef7d); color:#fff; }
+        .btn-reset { background: linear-gradient(135deg,#ee0979,#ff6a00); color:#fff; }
+        .btn-speed { background: rgba(255,255,255,0.15); color:#fff; border:1px solid rgba(255,255,255,0.3); }
+
+        /* ── 캔버스 ── */
+        .canvas-container {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.15);
+            border-radius: 15px;
+            padding: 14px;
+            margin-bottom: 15px;
+        }
+        .canvas-container h3 { text-align:center; margin-bottom:8px; color:#aaa; font-size:0.88em; }
+        canvas { width:100%; border-radius:10px; display:block; }
+
+        /* ── 이벤트 로그 ── */
+        .event-log {
+            background: rgba(0,0,0,0.35);
+            border: 1px solid rgba(255,255,255,0.12);
+            border-radius: 12px;
+            padding: 10px 14px;
+            margin-bottom: 15px;
+            height: 85px;
+            overflow-y: auto;
+            font-size: 0.8em;
+            line-height: 1.9;
+        }
+        .event-log::-webkit-scrollbar { width:4px; }
+        .event-log::-webkit-scrollbar-thumb { background:rgba(255,255,255,0.2); border-radius:2px; }
+        .log-forward { color:#4fc3f7; }
+        .log-reverse { color:#ff8a80; }
+        .log-eq      { color:#ffd700; font-weight:bold; }
+        .log-temp    { color:#ffb74d; font-style:italic; }
+
+        /* ── 상태 패널 ── */
+        .status-panel {
+            display: grid;
+            grid-template-columns: repeat(3,1fr);
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        .status-card {
+            background: rgba(255,255,255,0.08);
+            border-radius: 12px;
+            padding: 12px;
+            text-align: center;
+            border: 1px solid rgba(255,255,255,0.15);
+        }
+        .status-card .label { font-size:0.78em; color:#aaa; margin-bottom:4px; }
+        .status-card .value { font-size:1.2em; font-weight:bold; }
+        .status-equilibrium {
+            grid-column: 1/-1;
+            background: rgba(255,215,0,0.15);
+            border: 1px solid rgba(255,215,0,0.4);
+            border-radius: 12px;
+            padding: 10px;
+            text-align: center;
+            font-size: 0.9em;
+            color: #ffd700;
+            display: none;
+        }
+
+        /* ── 설명 패널 ── */
+        .info-panel { flex: 1; min-width: 260px; }
+        .info-card {
+            background: rgba(255,255,255,0.07);
+            border: 1px solid rgba(255,255,255,0.15);
+            border-radius: 15px;
+            padding: 18px;
+            margin-bottom: 14px;
+        }
+        .info-card h3 {
+            font-size: 1em;
+            margin-bottom: 10px;
+            padding-bottom: 8px;
+            border-bottom: 2px solid;
+        }
+        .info-card.reversible h3  { color:#00d2ff; border-color:#00d2ff; }
+        .info-card.dynamic h3     { color:#38ef7d; border-color:#38ef7d; }
+        .info-card.equilibrium h3 { color:#ffd200; border-color:#ffd200; }
+        .info-card.le-chatelier h3{ color:#ff8a65; border-color:#ff8a65; }
+        .info-card p { font-size:0.85em; line-height:1.8; color:#ccc; }
+        .info-card .highlight {
+            background: rgba(255,255,255,0.08);
+            border-radius: 8px;
+            padding: 8px 12px;
+            margin-top: 10px;
+            font-size: 0.83em;
+            color: #fff;
+            border-left: 3px solid;
+        }
+        .info-card.reversible .highlight  { border-color:#00d2ff; }
+        .info-card.dynamic .highlight     { border-color:#38ef7d; }
+        .info-card.equilibrium .highlight { border-color:#ffd200; }
+        .info-card.le-chatelier .highlight{ border-color:#ff8a65; }
+
+        .reaction-info-card {
+            background: rgba(255,255,255,0.07);
+            border: 1px solid rgba(255,255,255,0.15);
+            border-radius: 15px;
+            padding: 18px;
+            margin-bottom: 14px;
+            display: none;
+        }
+        .reaction-info-card.show { display: block; }
+        .reaction-info-card h3 { color:#f0a500; margin-bottom:10px; font-size:1em; }
+        .reaction-info-card p  { font-size:0.83em; line-height:1.75; color:#ccc; }
+        .endo-text { color:#38ef7d; font-weight:bold; }
+        .exo-text  { color:#ff6b6b; font-weight:bold; }
+
+        .graph-legend, .particle-legend {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            margin-top: 8px;
+            flex-wrap: wrap;
+        }
+        .legend-item, .particle-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 0.78em;
+            color: #ccc;
+        }
+        .legend-color { width:18px; height:4px; border-radius:2px; }
+        .particle-dot { width:13px; height:13px; border-radius:50%; }
+
+        @media(max-width:768px){
+            .main-content { flex-direction:column; }
+            .chemical-equation { font-size:1.1em; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h1>⚗️ 화학 평형 시뮬레이션</h1>
+    <p>가역 반응 · 동적 평형 · 화학 평형 · 르 샤틀리에 원리를 눈으로 확인하세요!</p>
+</div>
+
+<!-- 반응 선택 -->
+<div class="btn-container">
+    <button class="reaction-btn btn-water" onclick="selectReaction('water',this)">💧 물의 증발과 응결</button>
+    <button class="reaction-btn btn-nacl"  onclick="selectReaction('nacl',this)">🧂 NaCl 포화 수용액</button>
+    <button class="reaction-btn btn-no2"   onclick="selectReaction('no2',this)">🟤 NO₂ ⇌ N₂O₄ 반응</button>
+</div>
+
+<div class="main-content">
+<!-- ══════════════ 시뮬레이션 영역 ══════════════ -->
+<div class="simulation-area">
+
+    <!-- 반응식 -->
+    <div class="equation-box">
+        <h2>📋 화학 반응식</h2>
+        <div class="chemical-equation" id="equationDisplay">반응을 선택해주세요</div>
+        <div class="equation-desc" id="equationDesc"></div>
+        <div class="energy-tags" id="energyTags"></div>
+    </div>
+
+    <!-- 온도 컨트롤 -->
+    <div class="temp-control">
+        <div class="temp-header">
+            <h3>🌡️ 온도 조절</h3>
+            <div class="temp-display" id="tempDisplay">25°C</div>
+        </div>
+        <div class="temp-bar-bg"></div>
+        <input type="range" id="tempSlider" min="-30" max="150" value="25" step="1"
+               oninput="onTempChange(this.value)">
+        <div class="temp-labels">
+            <span>❄️ -30°C</span>
+            <span>🌡️ 25°C</span>
+            <span>🔥 150°C</span>
+        </div>
+        <div class="temp-btn-row">
+            <button class="temp-btn btn-cool"   onclick="setTemp(-30)">❄️ 냉각 (-30°C)</button>
+            <button class="temp-btn btn-normal" onclick="setTemp(25)">🌡️ 상온 (25°C)</button>
+            <button class="temp-btn btn-hot"    onclick="setTemp(150)">🔥 가열 (150°C)</button>
+        </div>
+        <div class="shift-alert" id="shiftAlert"></div>
+    </div>
+
+    <!-- 컨트롤 -->
+    <div class="controls">
+        <button class="ctrl-btn btn-start" id="startBtn" onclick="toggleSimulation()">▶ 시작</button>
+        <button class="ctrl-btn btn-reset" onclick="resetSimulation()">↺ 초기화</button>
+        <button class="ctrl-btn btn-speed" id="speedBtn" onclick="toggleSpeed()">⚡ 속도: 1x</button>
+    </div>
+
+    <!-- 입자 캔버스 -->
+    <div class="canvas-container">
+        <h3>🔬 분자 시뮬레이션</h3>
+        <canvas id="particleCanvas" height="270"></canvas>
+        <div class="particle-legend" id="particleLegend"></div>
+    </div>
+
+    <!-- 이벤트 로그 -->
+    <div class="event-log" id="eventLog">
+        <span style="color:#666;">⬆ 반응을 시작하면 정반응·역반응 이벤트가 여기에 표시됩니다.</span>
+    </div>
+
+    <!-- 반응속도 그래프 -->
+    <div class="canvas-container">
+        <h3>📈 시간에 따른 반응 속도</h3>
+        <canvas id="rateGraph" height="155"></canvas>
+        <div class="graph-legend">
+            <div class="legend-item"><div class="legend-color" style="background:#00d2ff;"></div><span>정반응 속도</span></div>
+            <div class="legend-item"><div class="legend-color" style="background:#ff6b6b;"></div><span>역반응 속도</span></div>
+        </div>
+    </div>
+
+    <!-- 농도 그래프 -->
+    <div class="canvas-container">
+        <h3>📊 시간에 따른 농도 변화</h3>
+        <canvas id="concGraph" height="155"></canvas>
+        <div class="graph-legend" id="concLegend"></div>
+    </div>
+
+    <!-- 상태 패널 -->
+    <div class="status-panel">
+        <div class="status-card">
+            <div class="label">⏱ 경과 시간</div>
+            <div class="value" id="timeDisplay" style="color:#fff;">0s</div>
+        </div>
+        <div class="status-card">
+            <div class="label">→ 정반응 횟수</div>
+            <div class="value" id="forwardDisplay" style="color:#00d2ff;">0</div>
+        </div>
+        <div class="status-card">
+            <div class="label">← 역반응 횟수</div>
+            <div class="value" id="reverseDisplay" style="color:#ff6b6b;">0</div>
+        </div>
+        <div class="status-equilibrium" id="equilibriumMsg">
+            ⚖️ 동적 평형 도달! 정반응과 역반응이 같은 속도로 계속 일어나고 있어요!
+        </div>
+    </div>
+</div>
+
+<!-- ══════════════ 설명 패널 ══════════════ -->
+<div class="info-panel">
+
+    <div class="info-card reversible">
+        <h3>🔄 가역 반응이란?</h3>
+        <p>화학 반응이 <strong style="color:#00d2ff;">정반응(→)</strong>과 <strong style="color:#ff6b6b;">역반응(←)</strong> 양방향으로 모두 일어날 수 있는 반응이에요.</p>
+        <div class="highlight">💡 반응식에서 <strong>⇌</strong> 기호로 표현해요!<br>A + B ⇌ C + D</div>
+    </div>
+
+    <div class="info-card dynamic">
+        <h3>⚡ 동적 평형이란?</h3>
+        <p>겉으로는 반응이 멈춘 것 같지만, 정반응과 역반응이 <strong style="color:#38ef7d;">같은 속도로 계속 일어나는 상태</strong>예요!</p>
+        <div class="highlight">💡 평형 후에도 파란 화살표(→)와<br>빨간 화살표(←)가 계속 나타나요!</div>
+    </div>
+
+    <div class="info-card equilibrium">
+        <h3>⚖️ 화학 평형이란?</h3>
+        <p>가역 반응에서 동적 평형에 도달한 상태예요. 반응물과 생성물의 농도 비율이 일정하게 유지돼요.</p>
+        <div class="highlight">💡 K = [생성물] / [반응물]<br>→ 온도가 같으면 K는 일정!</div>
+    </div>
+
+    <div class="info-card le-chatelier">
+        <h3>🔥 온도와 평형 이동 (르 샤틀리에)</h3>
+        <p>온도를 변화시키면 평형이 이동해요!</p>
+        <div class="highlight">
+            🔥 <strong>온도 ↑ (가열)</strong><br>
+            → <span class="endo-text">흡열 반응(역반응)</span> 방향으로 평형 이동<br><br>
+            ❄️ <strong>온도 ↓ (냉각)</strong><br>
+            → <span class="exo-text">발열 반응(정반응)</span> 방향으로 평형 이동
+        </div>
+        <p style="margin-top:10px;">온도 슬라이더를 움직여서 직접 확인해보세요!</p>
+    </div>
+
+    <!-- 반응별 설명 -->
+    <div class="reaction-info-card" id="infoWater">
+        <h3>💧 물의 증발과 응결</h3>
+        <p>
+            <span class="exo-text">▶ 정반응 (흡열)</span>: H₂O(l) → H₂O(g) 증발<br>
+            <span class="exo-text">　열에너지를 흡수하여 기화</span><br><br>
+            <span class="endo-text">◀ 역반응 (발열)</span>: H₂O(g) → H₂O(l) 응결<br>
+            <span class="endo-text">　열에너지를 방출하며 액화</span><br><br>
+            🔥 <strong>온도↑</strong> → 증발(정반응) 우세, 수증기↑<br>
+            ❄️ <strong>온도↓</strong> → 응결(역반응) 우세, 액체물↑
+        </p>
+    </div>
+    <div class="reaction-info-card" id="infoNacl">
+        <h3>🧂 NaCl 포화 수용액</h3>
+        <p>
+            <span class="exo-text">▶ 정반응 (흡열)</span>: NaCl(s) → Na⁺+Cl⁻ 용해<br>
+            <span class="exo-text">　열에너지를 흡수하여 이온화</span><br><br>
+            <span class="endo-text">◀ 역반응 (발열)</span>: Na⁺+Cl⁻ → NaCl(s) 석출<br>
+            <span class="endo-text">　열에너지를 방출하며 결정화</span><br><br>
+            🔥 <strong>온도↑</strong> → 용해(정반응) 우세, 이온↑<br>
+            ❄️ <strong>온도↓</strong> → 석출(역반응) 우세, 결정↑
+        </p>
+    </div>
+    <div class="reaction-info-card" id="infoNo2">
+        <h3>🟤 이산화질소 ⇌ 사산화이질소</h3>
+        <p>
+            <span class="endo-text">▶ 정반응 (발열)</span>: 2NO₂ → N₂O₄<br>
+            <span class="endo-text">　열에너지를 방출 (갈색→무색)</span><br><br>
+            <span class="exo-text">◀ 역반응 (흡열)</span>: N₂O₄ → 2NO₂<br>
+            <span class="exo-text">　열에너지를 흡수 (무색→갈색)</span><br><br>
+            🔥 <strong>온도↑</strong> → 분해(역반응) 우세, 갈색↑<br>
+            ❄️ <strong>온도↓</strong> → 결합(정반응) 우세, 무색↑
+        </p>
+    </div>
+
+</div>
+</div><!-- main-content end -->
+
+<script>
+// ═══════════════════════════════════════════════
+//  반응 데이터 정의
+//  forwardIsEndothermic: true = 정반응이 흡열
+// ═══════════════════════════════════════════════
+const REACTIONS = {
+    water: {
+        name: '물의 증발과 응결',
+        equation: 'H₂O(l) ⇌ H₂O(g)',
+        equationDesc: '액체 상태의 물 ⇌ 기체 상태의 수증기',
+        reactantLabel: 'H₂O(l) 물',
+        productLabel:  'H₂O(g) 수증기',
+        reactantColor: '#4fc3f7', reactantColor2: '#0288d1',
+        productColor:  '#b3e5fc', productColor2:  '#81d4fa',
+        reactantInitial: 80,
+        baseForward: 0.042,   // 기준(25°C) 정반응 속도상수
+        baseReverse: 0.026,   // 기준(25°C) 역반응 속도상수
+        forwardIsEndothermic: true,   // 정반응=흡열(증발), 역반응=발열(응결)
+        leftLabel: '액체(l)', rightLabel: '기체(g)',
+        particleSize: 7,
+        forwardMsg: n=>`💧→💨 물 분자 ${n}개 증발 (정반응·흡열)`,
+        reverseMsg: n=>`💨→💧 수증기 ${n}개 응결 (역반응·발열)`,
+        energyForward: '흡열 반응 (증발)',
+        energyReverse: '발열 반응 (응결)',
+    },
+    nacl: {
+        name: 'NaCl 포화 수용액',
+        equation: 'NaCl(s) ⇌ Na⁺(aq) + Cl⁻(aq)',
+        equationDesc: '고체 소금 ⇌ 수용액 속 이온',
+        reactantLabel: 'NaCl(s) 소금',
+        productLabel:  'Na⁺/Cl⁻ 이온',
+        reactantColor: '#ffe082', reactantColor2: '#ffd54f',
+        productColor:  '#ef9a9a', productColor2:  '#e57373',
+        reactantInitial: 80,
+        baseForward: 0.038,
+        baseReverse: 0.024,
+        forwardIsEndothermic: true,   // 용해=흡열, 석출=발열
+        leftLabel: '고체(s)', rightLabel: '수용액(aq)',
+        particleSize: 7,
+        forwardMsg: n=>`🧂→💧 NaCl ${n}개 용해 (정반응·흡열)`,
+        reverseMsg: n=>`💧→🧂 이온 ${n}개 석출 (역반응·발열)`,
+        energyForward: '흡열 반응 (용해)',
+        energyReverse: '발열 반응 (석출)',
+    },
+    no2: {
+        name: 'NO₂ ⇌ N₂O₄',
+        equation: '2NO₂(g) ⇌ N₂O₄(g)',
+        equationDesc: '갈색 이산화질소 ⇌ 무색 사산화이질소',
+        reactantLabel: 'NO₂(g) 갈색',
+        productLabel:  'N₂O₄(g) 무색',
+        reactantColor: '#e64a19', reactantColor2: '#bf360c',
+        productColor:  '#e0e0e0', productColor2:  '#bdbdbd',
+        reactantInitial: 80,
+        baseForward: 0.048,
+        baseReverse: 0.027,
+        forwardIsEndothermic: false,  // 정반응=발열(결합), 역반응=흡열(분해)
+        leftLabel: 'NO₂(g)', rightLabel: 'N₂O₄(g)',
+        particleSize: 8,
+        forwardMsg: n=>`🟤→⬜ NO₂ ${n}개 → N₂O₄ (정반응·발열)`,
+        reverseMsg: n=>`⬜→🟤 N₂O₄ ${n}개 → NO₂ (역반응·흡열)`,
+        energyForward: '발열 반응 (결합)',
+        energyReverse: '흡열 반응 (분해)',
+    }
+};
+
+// ═══════════════════════════════════════════════
+//  전역 상태
+// ═══════════════════════════════════════════════
+let currentReaction = null;
+let isRunning = false;
+let animationId = null;
+let simTime = 0;
+let speed = 1;
+let equilibriumReached = false;
+let totalForward = 0;
+let totalReverse = 0;
+let lastLogTime = 0;
+let temperature = 25;        // °C
+let prevTemp = 25;
+let tempChangeTimer = 0;     // 온도 변화 알림 타이머
+
+let state = { reactant:0, product:0, forwardRateVal:0, reverseRateVal:0,
+              rateHistory:[], concHistory:[] };
+let particles = [];
+const MAX_P = 60;
+let arrowEffects = [];
+
+// ═══════════════════════════════════════════════
+//  온도 → 속도 상수 보정
+//  Arrhenius 근사: k = k0 * exp(a*(T-25)/100)
+//  흡열 반응: 온도↑ → 속도↑  (a=+1.8)
+//  발열 반응: 온도↑ → 속도↓  (a=-1.2)
+// ═══════════════════════════════════════════════
+function tempFactor(isEndothermic, temp) {
+    const a = isEndothermic ? 1.8 : -1.2;
+    return Math.exp(a * (temp - 25) / 100);
+}
+
+function getForwardRate(r) {
+    return r.baseForward * tempFactor(r.forwardIsEndothermic, temperature);
+}
+function getReverseRate(r) {
+    // 역반응의 열 특성은 정반응의 반대
+    return r.baseReverse * tempFactor(!r.forwardIsEndothermic, temperature);
+}
+
+// ═══════════════════════════════════════════════
+//  온도 컨트롤
+// ═══════════════════════════════════════════════
+function onTempChange(val) {
+    const newTemp = parseInt(val);
+    prevTemp = temperature;
+    temperature = newTemp;
+    updateTempUI(newTemp);
+    showShiftAlert(newTemp);
+    if (equilibriumReached) equilibriumReached = false;
+    tempChangeTimer = 60;
+}
+
+function setTemp(val) {
+    document.getElementById('tempSlider').value = val;
+    onTempChange(val);
+}
+
+function updateTempUI(temp) {
+    const el = document.getElementById('tempDisplay');
+    el.textContent = temp + '°C';
+    // 색상
+    if (temp <= 0) {
+        el.style.background = 'rgba(79,195,247,0.2)';
+        el.style.color = '#4fc3f7';
+    } else if (temp <= 50) {
+        el.style.background = 'rgba(255,255,255,0.1)';
+        el.style.color = '#fff';
+    } else if (temp <= 100) {
+        el.style.background = 'rgba(255,138,101,0.2)';
+        el.style.color = '#ff8a65';
+    } else {
+        el.style.background = 'rgba(229,57,53,0.2)';
+        el.style.color = '#ef5350';
+    }
+}
+
+function showShiftAlert(temp) {
+    if (!currentReaction) return;
+    const r = REACTIONS[currentReaction];
+    const el = document.getElementById('shiftAlert');
+    el.style.display = 'none';
+    void el.offsetWidth; // reflow for animation
+
+    let msg = '', cls = '';
+    if (temp > prevTemp) {
+        // 가열 → 흡열 방향 우세
+        if (r.forwardIsEndothermic) {
+            msg = `🔥 온도↑ → 흡열인 정반응(→) 우세! ${r.energyForward}`;
+            cls = 'shift-forward';
+        } else {
+            msg = `🔥 온도↑ → 흡열인 역반응(←) 우세! ${r.energyReverse}`;
+            cls = 'shift-reverse';
+        }
+    } else {
+        // 냉각 → 발열 방향 우세
+        if (!r.forwardIsEndothermic) {
+            msg = `❄️ 온도↓ → 발열인 정반응(→) 우세! ${r.energyForward}`;
+            cls = 'shift-forward';
+        } else {
+            msg = `❄️ 온도↓ → 발열인 역반응(←) 우세! ${r.energyReverse}`;
+            cls = 'shift-reverse';
+        }
+    }
+    el.textContent = msg;
+    el.className = 'shift-alert ' + cls;
+    el.style.display = 'block';
+    setTimeout(() => { el.style.display = 'none'; }, 5000);
+}
+
+// ═══════════════════════════════════════════════
+//  반응 선택
+// ═══════════════════════════════════════════════
+function selectReaction(type, btn) {
+    currentReaction = type;
+    document.querySelectorAll('.reaction-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+
+    const r = REACTIONS[type];
+
+    // 반응식
+    document.getElementById('equationDisplay').innerHTML =
+        `<span class="eq-forward">${r.equation.split('⇌')[0]}</span>` +
+        `<span class="eq-arrow">⇌</span>` +
+        `<span class="eq-reverse">${r.equation.split('⇌')[1]}</span>`;
+    document.getElementById('equationDesc').textContent = r.equationDesc;
+
+    // 에너지 태그
+    const fwdClass = r.forwardIsEndothermic ? 'tag-endo' : 'tag-exo';
+    const revClass = r.forwardIsEndothermic ? 'tag-exo'  : 'tag-endo';
+    const fwdIcon  = r.forwardIsEndothermic ? '🔵 흡열'  : '🔴 발열';
+    const revIcon  = r.forwardIsEndothermic ? '🔴 발열'  : '🔵 흡열';
+    document.getElementById('energyTags').innerHTML =
+        `<span class="energy-tag ${fwdClass}">→ 정반응: ${fwdIcon}</span>` +
+        `<span class="energy-tag ${revClass}">← 역반응: ${revIcon}</span>`;
+
+    // 반응 설명 카드
+    document.querySelectorAll('.reaction-info-card').forEach(c => c.classList.remove('show'));
+    document.getElementById('info'+type.charAt(0).toUpperCase()+type.slice(1)).classList.add('show');
+
+    // 입자 범례
+    document.getElementById('particleLegend').innerHTML = `
+        <div class="particle-item"><div class="particle-dot" style="background:${r.reactantColor};"></div><span>${r.reactantLabel}</span></div>
+        <div class="particle-item"><div class="particle-dot" style="background:${r.productColor};"></div><span>${r.productLabel}</span></div>`;
+
+    // 농도 그래프 범례
+    document.getElementById('concLegend').innerHTML = `
+        <div class="legend-item"><div class="legend-color" style="background:${r.reactantColor};"></div><span>${r.reactantLabel}</span></div>
+        <div class="legend-item"><div class="legend-color" style="background:${r.productColor};"></div><span>${r.productLabel}</span></div>`;
+
+    resetSimulation();
+}
+
+// ═══════════════════════════════════════════════
+//  초기화
+// ═══════════════════════════════════════════════
+function resetSimulation() {
+    isRunning = false;
+    if (animationId) cancelAnimationFrame(animationId);
+    simTime=0; equilibriumReached=false;
+    totalForward=0; totalReverse=0; lastLogTime=0;
+    document.getElementById('startBtn').textContent = '▶ 시작';
+    document.getElementById('equilibriumMsg').style.display = 'none';
+    document.getElementById('eventLog').innerHTML =
+        '<span style="color:#666;">⬆ 반응을 시작하면 이벤트가 표시됩니다.</span>';
+
+    if (!currentReaction) return;
+    const r = REACTIONS[currentReaction];
+    state = { reactant:r.reactantInitial, product:0,
+              forwardRateVal:0, reverseRateVal:0,
+              rateHistory:[], concHistory:[] };
+    arrowEffects=[];
+    initParticles();
+    drawAll();
+    updateStats();
+}
+
+// ── 입자 초기화 ──
+function initParticles() {
+    particles=[];
+    const cv=document.getElementById('particleCanvas');
+    const W=cv.offsetWidth||600, H=270;
+    for(let i=0;i<MAX_P;i++) particles.push(makeParticle('reactant',W,H));
+}
+
+function makeParticle(type,W,H) {
+    const hW=W/2;
+    const r=REACTIONS[currentReaction];
+    const x = type==='reactant'
+        ? Math.random()*(hW-30)+15
+        : Math.random()*(hW-30)+hW+15;
+    return { x, y:Math.random()*(H-50)+25,
+             vx:(Math.random()-0.5)*1.6, vy:(Math.random()-0.5)*1.6,
+             type, size:r.particleSize, transitioning:false,
+             tx:0, ty:0, trail:[] };
+}
+
+// ═══════════════════════════════════════════════
+//  시작/정지
+// ═══════════════════════════════════════════════
+function toggleSimulation() {
+    if (!currentReaction) { alert('먼저 반응을 선택해주세요!'); return; }
+    isRunning = !isRunning;
+    document.getElementById('startBtn').textContent = isRunning ? '⏸ 일시정지' : '▶ 시작';
+    if (isRunning) loop();
+}
+function toggleSpeed() {
+    const arr=[1,2,3]; const i=arr.indexOf(speed);
+    speed=arr[(i+1)%arr.length];
+    document.getElementById('speedBtn').textContent=`⚡ 속도: ${speed}x`;
+}
+
+// ═══════════════════════════════════════════════
+//  메인 루프
+// ═══════════════════════════════════════════════
+function loop() {
+    if (!isRunning) return;
+    for (let s=0; s<speed; s++) {
+        simTime+=0.1;
+        updateChemistry();
+        updateParticles();
+        updateArrowEffects();
+        if (tempChangeTimer>0) tempChangeTimer--;
+    }
+    drawAll();
+    updateStats();
+    animationId=requestAnimationFrame(loop);
+}
+
+// ═══════════════════════════════════════════════
+//  화학 계산 (온도 반영)
+// ═══════════════════════════════════════════════
+function updateChemistry() {
+    const r = REACTIONS[currentReaction];
+    const total = r.reactantInitial;
+
+    // 온도 적용 속도상수
+    const kf = getForwardRate(r);
+    const kr = getReverseRate(r);
+
+    state.forwardRateVal = kf * state.reactant;
+    state.reverseRateVal = kr * state.product;
+
+    const fwd = state.forwardRateVal * 0.05;
+    const rev = state.reverseRateVal * 0.05;
+
+    state.reactant = Math.max(1, Math.min(total-1, state.reactant - fwd + rev));
+    state.product  = Math.max(1, Math.min(total-1, state.product  + fwd - rev));
+
+    const fCount = Math.max(0, Math.round(fwd*3));
+    const rCount = Math.max(0, Math.round(rev*3));
+    totalForward += fCount;
+    totalReverse += rCount;
+
+    // 로그
+    if (simTime - lastLogTime >= 0.9 && (fCount>0||rCount>0)) {
+        lastLogTime = simTime;
+        const log = document.getElementById('eventLog');
+
+        if (tempChangeTimer > 0) {
+            // 온도 변화 직후 알림
+            const tEl = document.createElement('div');
+            tEl.className='log-temp';
+            const dir = temperature > prevTemp ? '🔥 온도 상승' : '❄️ 온도 하강';
+            tEl.textContent=`[${simTime.toFixed(1)}s] ${dir} (${temperature}°C) → 평형 이동 중...`;
+            log.appendChild(tEl);
+        }
+        if (fCount>0) {
+            const el=document.createElement('div');
+            el.className='log-forward';
+            el.textContent=`[${simTime.toFixed(1)}s] ${r.forwardMsg(fCount)}`;
+            log.appendChild(el);
+        }
+        if (rCount>0) {
+            const el=document.createElement('div');
+            el.className='log-reverse';
+            el.textContent=`[${simTime.toFixed(1)}s] ${r.reverseMsg(rCount)}`;
+            log.appendChild(el);
+        }
+        if (equilibriumReached && Math.random()<0.3) {
+            const el=document.createElement('div');
+            el.className='log-eq';
+            el.textContent=`[${simTime.toFixed(1)}s] ⚖️ 평형 유지 중 (${temperature}°C)`;
+            log.appendChild(el);
+        }
+        log.scrollTop=log.scrollHeight;
+        while(log.children.length>45) log.removeChild(log.firstChild);
+    }
+
+    if (state.rateHistory.length>200) state.rateHistory.shift();
+    if (state.concHistory.length>200) state.concHistory.shift();
+    state.rateHistory.push({forward:state.forwardRateVal, reverse:state.reverseRateVal});
+    state.concHistory.push({reactant:state.reactant, product:state.product});
+
+    const diff=Math.abs(state.forwardRateVal-state.reverseRateVal);
+    if (diff<0.08 && simTime>3 && !equilibriumReached) {
+        equilibriumReached=true;
+        document.getElementById('equilibriumMsg').style.display='block';
+    }
+    if (diff>0.15 && equilibriumReached) equilibriumReached=false;
+}
+
+// ═══════════════════════════════════════════════
+//  입자 업데이트
+// ═══════════════════════════════════════════════
+function updateParticles() {
+    const cv=document.getElementById('particleCanvas');
+    const W=cv.offsetWidth||600, H=270, hW=W/2;
+    const r=REACTIONS[currentReaction];
+
+    const targetR=Math.round((state.reactant/(state.reactant+state.product+0.001))*MAX_P);
+    const curR=particles.filter(p=>p.type==='reactant').length;
+
+    if (curR>targetR) {
+        const pool=particles.filter(p=>p.type==='reactant'&&!p.transitioning);
+        if (pool.length>0) {
+            const p=pool[Math.floor(Math.random()*pool.length)];
+            p.type='product'; p.transitioning=true;
+            p.tx=Math.random()*(hW-30)+hW+15;
+            p.ty=Math.random()*(H-50)+25;
+            spawnArrow(hW,H/2,'f');
+        }
+    }
+    if (curR<targetR) {
+        const pool=particles.filter(p=>p.type==='product'&&!p.transitioning);
+        if (pool.length>0) {
+            const p=pool[Math.floor(Math.random()*pool.length)];
+            p.type='reactant'; p.transitioning=true;
+            p.tx=Math.random()*(hW-30)+15;
+            p.ty=Math.random()*(H-50)+25;
+            spawnArrow(hW,H/2+28,'r');
+        }
+    }
+
+    // 평형 시 동시 교환
+    if (equilibriumReached && Math.random()<0.055) {
+        const rP=particles.filter(p=>p.type==='reactant'&&!p.transitioning);
+        const pP=particles.filter(p=>p.type==='product' &&!p.transitioning);
+        if (rP.length>3&&pP.length>3) {
+            const p1=rP[Math.floor(Math.random()*rP.length)];
+            p1.type='product'; p1.transitioning=true;
+            p1.tx=Math.random()*(hW-30)+hW+15; p1.ty=Math.random()*(H-50)+25;
+            spawnArrow(hW,H/2-18,'f');
+            const p2=pP[Math.floor(Math.random()*pP.length)];
+            p2.type='reactant'; p2.transitioning=true;
+            p2.tx=Math.random()*(hW-30)+15; p2.ty=Math.random()*(H-50)+25;
+            spawnArrow(hW,H/2+10,'r');
+        }
+    }
+
+    particles.forEach(p=>{
+        p.trail.push({x:p.x,y:p.y});
+        if(p.trail.length>5) p.trail.shift();
+
+        if (p.transitioning) {
+            const dx=p.tx-p.x, dy=p.ty-p.y;
+            const dist=Math.sqrt(dx*dx+dy*dy);
+            if (dist<3) {
+                p.transitioning=false;
+                p.vx=(Math.random()-0.5)*1.6; p.vy=(Math.random()-0.5)*1.6;
+            } else {
+                p.x+=dx*0.09; p.y+=dy*0.09;
+            }
+        } else {
+            // 온도 높을수록 빠르게 움직임
+            const tempSpeedFactor = 1 + (temperature - 25) / 120;
+            p.x+=p.vx*tempSpeedFactor; p.y+=p.vy*tempSpeedFactor;
+            const minX=p.type==='reactant'?p.size:hW+p.size;
+            const maxX=p.type==='reactant'?hW-p.size:W-p.size;
+            if(p.x<minX||p.x>maxX) p.vx*=-1;
+            if(p.y<p.size||p.y>H-p.size) p.vy*=-1;
+            p.x=Math.max(minX,Math.min(maxX,p.x));
+            p.y=Math.max(p.size,Math.min(H-p.size,p.y));
+            if (Math.random()<0.02) {
+                p.vx+=(Math.random()-0.5)*0.4; p.vy+=(Math.random()-0.5)*0.4;
+                const spd=Math.sqrt(p.vx*p.vx+p.vy*p.vy);
+                if(spd>2.4){p.vx*=0.75;p.vy*=0.75;}
+                if(spd<0.4){p.vx*=1.6; p.vy*=1.6;}
+            }
+        }
+    });
+}
+
+function spawnArrow(x,y,dir) {
+    arrowEffects.push({x,y,dir,life:45,maxLife:45,vy:dir==='f'?-0.9:0.9});
+}
+function updateArrowEffects() {
+    arrowEffects.forEach(a=>{a.life--;a.y+=a.vy;});
+    arrowEffects=arrowEffects.filter(a=>a.life>0);
+}
+
+// ═══════════════════════════════════════════════
+//  온도계 그리기 (캔버스에 오버레이)
+// ═══════════════════════════════════════════════
+function drawThermometer(ctx, x, y, temp) {
+    const h=80, w=10;
+    // 관
+    ctx.strokeStyle='rgba(255,255,255,0.35)';
+    ctx.lineWidth=1;
+    ctx.strokeRect(x-w/2,y-h,w,h);
+    // 수은 높이
+    const ratio=(temp+30)/180;
+    const fillH=Math.min(h, Math.max(4, ratio*h));
+    const col = temp<=0?'#4fc3f7':temp<=50?'#ffe082':temp<=100?'#ff8a65':'#e53935';
+    ctx.fillStyle=col;
+    ctx.fillRect(x-w/2+1, y-fillH, w-2, fillH);
+    // 구 (아래 원)
+    ctx.beginPath(); ctx.arc(x,y+8,8,0,Math.PI*2);
+    ctx.fillStyle=col; ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,0.35)'; ctx.stroke();
+    // 온도 텍스트
+    ctx.fillStyle='#fff'; ctx.font='bold 11px Arial';
+    ctx.textAlign='center'; ctx.fillText(temp+'°C', x, y-h-6);
+}
+
+// ═══════════════════════════════════════════════
+//  입자 캔버스 그리기
+// ═══════════════════════════════════════════════
+function drawParticles() {
+    const cv=document.getElementById('particleCanvas');
+    const ctx=cv.getContext('2d');
+    const W=cv.offsetWidth||600;
+    cv.width=W; cv.height=270;
+    const H=270, hW=W/2;
+
+    // 배경 온도 색상
+    const tempRatio=(temperature+30)/180;
+    const bgR=Math.round(8 + tempRatio*30);
+    const bgB=Math.round(24 - tempRatio*16);
+    ctx.fillStyle=`rgb(${bgR},8,${bgB})`;
+    ctx.fillRect(0,0,W,H);
+
+    // 영역 배경
+    ctx.fillStyle='rgba(0,210,255,0.05)'; ctx.fillRect(0,0,hW,H);
+    ctx.fillStyle='rgba(255,107,107,0.05)'; ctx.fillRect(hW,0,hW,H);
+
+    if (!currentReaction) return;
+    const r=REACTIONS[currentReaction];
+
+    // 온도 열기 효과 (고온일때 빨간 글로우)
+    if (temperature>80) {
+        const gAlpha=Math.min(0.18,(temperature-80)/200);
+        ctx.fillStyle=`rgba(255,60,0,${gAlpha})`;
+        ctx.fillRect(0,0,W,H);
+    }
+    // 냉기 효과 (저온일때 파란 글로우)
+    if (temperature<5) {
+        const gAlpha=Math.min(0.18,(5-temperature)/80);
+        ctx.fillStyle=`rgba(79,195,247,${gAlpha})`;
+        ctx.fillRect(0,0,W,H);
+    }
+
+    // 입자 잔상
+    particles.forEach(p=>{
+        if(p.transitioning&&p.trail.length>1) {
+            const col=p.type==='reactant'?r.reactantColor:r.productColor;
+            p.trail.forEach((pt,i)=>{
+                const alpha=(i/p.trail.length)*0.35;
+                ctx.beginPath(); ctx.arc(pt.x,pt.y,p.size*0.55,0,Math.PI*2);
+                ctx.fillStyle=col+Math.floor(alpha*255).toString(16).padStart(2,'0');
+                ctx.fill();
+            });
+        }
+    });
+
+    // 입자 본체
+    particles.forEach(p=>{
+        const color =p.type==='reactant'?r.reactantColor :r.productColor;
+        const color2=p.type==='reactant'?r.reactantColor2:r.productColor2;
+        const g=ctx.createRadialGradient(p.x-p.size*0.3,p.y-p.size*0.3,0,p.x,p.y,p.size);
+        g.addColorStop(0,color); g.addColorStop(1,color2);
+        ctx.beginPath(); ctx.arc(p.x,p.y,p.size,0,Math.PI*2);
+        ctx.fillStyle=g; ctx.fill();
+        if(p.transitioning){
+            ctx.strokeStyle=p.type==='reactant'?'#ff6b6b':'#00d2ff';
+            ctx.lineWidth=2.5;
+            ctx.shadowBlur=10; ctx.shadowColor=p.type==='reactant'?'#ff6b6b':'#00d2ff';
+            ctx.stroke(); ctx.shadowBlur=0;
+        }
+    });
+
+    // 화살표 이펙트
+    arrowEffects.forEach(a=>{
+        const alpha=a.life/a.maxLife;
+        const color=a.dir==='f'?'#00d2ff':'#ff6b6b';
+        const text =a.dir==='f'?'→ 정반응':'← 역반응';
+        ctx.save(); ctx.globalAlpha=alpha;
+        ctx.font='bold 13px Malgun Gothic'; ctx.fillStyle=color;
+        ctx.shadowBlur=12; ctx.shadowColor=color;
+        ctx.textAlign='center'; ctx.fillText(text,a.x,a.y);
+        ctx.restore();
+    });
+
+    // 구분선
+    ctx.strokeStyle='rgba(255,215,0,0.35)'; ctx.lineWidth=2;
+    ctx.setLineDash([6,4]);
+    ctx.beginPath(); ctx.moveTo(hW,0); ctx.lineTo(hW,H); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 레이블
+    ctx.font='bold 12px Malgun Gothic'; ctx.textAlign='center';
+    ctx.fillStyle='rgba(0,210,255,0.7)'; ctx.fillText(r.leftLabel,hW/2,18);
+    ctx.fillStyle='rgba(255,107,107,0.7)'; ctx.fillText(r.rightLabel,hW+hW/2,18);
+
+    const rc=particles.filter(p=>p.type==='reactant').length;
+    const pc=particles.filter(p=>p.type==='product').length;
+    ctx.font='11px Malgun Gothic'; ctx.fillStyle='rgba(255,255,255,0.5)';
+    ctx.fillText(`${rc}개`,hW/2,H-8);
+    ctx.fillText(`${pc}개`,hW+hW/2,H-8);
+
+    // 중앙 화살표
+    ctx.font='bold 14px Arial'; ctx.textAlign='center';
+    ctx.fillStyle=equilibriumReached?'rgba(0,210,255,0.95)':'rgba(0,210,255,0.45)';
+    ctx.shadowBlur=equilibriumReached?12:0; ctx.shadowColor='#00d2ff';
+    ctx.fillText('→',hW,H/2-4);
+    ctx.fillStyle=equilibriumReached?'rgba(255,107,107,0.95)':'rgba(255,107,107,0.45)';
+    ctx.shadowColor='#ff6b6b';
+    ctx.fillText('←',hW,H/2+16);
+    ctx.shadowBlur=0;
+
+    // 온도계 그리기
+    drawThermometer(ctx, W-28, H-20, temperature);
+
+    // 평형 배너
+    if (equilibriumReached) {
+        ctx.save();
+        ctx.fillStyle='rgba(255,215,0,0.12)'; ctx.fillRect(0,H-30,W,30);
+        ctx.font='bold 11px Malgun Gothic'; ctx.fillStyle='#ffd700';
+        ctx.textAlign='center';
+        ctx.fillText(`⚖️ 동적 평형 (${temperature}°C) — 정반응·역반응 동시 진행!`,W/2,H-11);
+        ctx.restore();
+    }
+
+    // 온도 변화 알림 플래시
+    if (tempChangeTimer>0) {
+        const alpha=(tempChangeTimer/60)*0.22;
+        const col=temperature>prevTemp?`rgba(255,80,0,${alpha})`:`rgba(79,195,247,${alpha})`;
+        ctx.fillStyle=col; ctx.fillRect(0,0,W,H);
+        ctx.font='bold 14px Malgun Gothic'; ctx.textAlign='center';
+        ctx.fillStyle=temperature>prevTemp?'#ff8a65':'#4fc3f7';
+        const icon=temperature>prevTemp?'🔥 가열 중':'❄️ 냉각 중';
+        ctx.fillText(icon, W/2, H/2);
+    }
+}
+
+// ═══════════════════════════════════════════════
+//  반응 속도 그래프
+// ═══════════════════════════════════════════════
+function drawRateGraph() {
+    const cv=document.getElementById('rateGraph');
+    const ctx=cv.getContext('2d');
+    const W=cv.offsetWidth||600;
+    cv.width=W; cv.height=155;
+    const H=155, pad={top:15,bottom:28,left:42,right:15};
+    const gW=W-pad.left-pad.right, gH=H-pad.top-pad.bottom;
+
+    ctx.fillStyle='#080818'; ctx.fillRect(0,0,W,H);
+    ctx.strokeStyle='rgba(255,255,255,0.08)'; ctx.lineWidth=1;
+    for(let i=0;i<=4;i++){
+        const y=pad.top+(gH/4)*i;
+        ctx.beginPath(); ctx.moveTo(pad.left,y); ctx.lineTo(W-pad.right,y); ctx.stroke();
+    }
+    ctx.strokeStyle='rgba(255,255,255,0.3)'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(pad.left,pad.top); ctx.lineTo(pad.left,H-pad.bottom);
+    ctx.lineTo(W-pad.right,H-pad.bottom); ctx.stroke();
+
+    ctx.fillStyle='rgba(255,255,255,0.4)'; ctx.font='10px Malgun Gothic';
+    ctx.textAlign='right'; ctx.fillText('빠름',pad.left-3,pad.top+8);
+    ctx.fillText('느림',pad.left-3,H-pad.bottom);
+    ctx.textAlign='center'; ctx.fillText('시간 →',pad.left+gW/2,H-5);
+
+    if(state.rateHistory.length<2) return;
+    const maxR=Math.max(...state.rateHistory.map(d=>Math.max(d.forward,d.reverse)),0.01);
+
+    if(equilibriumReached){
+        const eqY=H-pad.bottom-(state.forwardRateVal/maxR)*gH;
+        ctx.setLineDash([4,4]); ctx.strokeStyle='rgba(255,215,0,0.4)'; ctx.lineWidth=1;
+        ctx.beginPath(); ctx.moveTo(pad.left,eqY); ctx.lineTo(W-pad.right,eqY); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle='rgba(255,215,0,0.7)'; ctx.textAlign='right';
+        ctx.fillText('⚖평형',W-pad.right,eqY-3);
+    }
+
+    const drawLine=(color,key)=>{
+        ctx.beginPath(); ctx.strokeStyle=color; ctx.lineWidth=2.5;
+        ctx.shadowBlur=6; ctx.shadowColor=color;
+        state.rateHistory.forEach((d,i)=>{
+            const x=pad.left+(i/(state.rateHistory.length-1))*gW;
+            const y=H-pad.bottom-(d[key]/maxR)*gH;
+            i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+        });
+        ctx.stroke(); ctx.shadowBlur=0;
+    };
+    drawLine('#00d2ff','forward');
+    drawLine('#ff6b6b','reverse');
+
+    const last=state.rateHistory[state.rateHistory.length-1];
+    [[last.forward,'#00d2ff'],[last.reverse,'#ff6b6b']].forEach(([v,c])=>{
+        const ly=H-pad.bottom-(v/maxR)*gH;
+        ctx.beginPath(); ctx.arc(W-pad.right,ly,4,0,Math.PI*2);
+        ctx.fillStyle=c; ctx.shadowBlur=10; ctx.shadowColor=c; ctx.fill(); ctx.shadowBlur=0;
+    });
+}
+
+// ═══════════════════════════════════════════════
+//  농도 그래프
+// ═══════════════════════════════════════════════
+function drawConcGraph() {
+    if(!currentReaction) return;
+    const r=REACTIONS[currentReaction];
+    const cv=document.getElementById('concGraph');
+    const ctx=cv.getContext('2d');
+    const W=cv.offsetWidth||600;
+    cv.width=W; cv.height=155;
+    const H=155, pad={top:15,bottom:28,left:42,right:15};
+    const gW=W-pad.left-pad.right, gH=H-pad.top-pad.bottom;
+
+    ctx.fillStyle='#080818'; ctx.fillRect(0,0,W,H);
+    ctx.strokeStyle='rgba(255,255,255,0.08)'; ctx.lineWidth=1;
+    for(let i=0;i<=4;i++){
+        const y=pad.top+(gH/4)*i;
+        ctx.beginPath(); ctx.moveTo(pad.left,y); ctx.lineTo(W-pad.right,y); ctx.stroke();
+    }
+    ctx.strokeStyle='rgba(255,255,255,0.3)'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(pad.left,pad.top); ctx.lineTo(pad.left,H-pad.bottom);
+    ctx.lineTo(W-pad.right,H-pad.bottom); ctx.stroke();
+
+    ctx.fillStyle='rgba(255,255,255,0.4)'; ctx.font='10px Malgun Gothic';
+    ctx.textAlign='right'; ctx.fillText('높음',pad.left-3,pad.top+8);
+    ctx.fillText('낮음',pad.left-3,H-pad.bottom);
+    ctx.textAlign='center'; ctx.fillText('시간 →',pad.left+gW/2,H-5);
+
+    if(state.concHistory.length<2) return;
+    const maxC=r.reactantInitial;
+
+    const drawLine=(color,key)=>{
+        ctx.beginPath(); ctx.strokeStyle=color; ctx.lineWidth=2.5;
+        ctx.shadowBlur=6; ctx.shadowColor=color;
+        state.concHistory.forEach((d,i)=>{
+            const x=pad.left+(i/(state.concHistory.length-1))*gW;
+            const y=H-pad.bottom-(d[key]/maxC)*gH;
+            i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+        });
+        ctx.stroke(); ctx.shadowBlur=0;
+    };
+    drawLine(r.reactantColor,'reactant');
+    drawLine(r.productColor,'product');
+
+    const last=state.concHistory[state.concHistory.length-1];
+    [[last.reactant,r.reactantColor],[last.product,r.productColor]].forEach(([v,c])=>{
+        const ly=H-pad.bottom-(v/maxC)*gH;
+        ctx.beginPath(); ctx.arc(W-pad.right,ly,4,0,Math.PI*2);
+        ctx.fillStyle=c; ctx.shadowBlur=10; ctx.shadowColor=c; ctx.fill(); ctx.shadowBlur=0;
+    });
+}
+
+function drawAll(){ drawParticles(); drawRateGraph(); drawConcGraph(); }
+
+function updateStats(){
+    document.getElementById('timeDisplay').textContent=simTime.toFixed(1)+'s';
+    document.getElementById('forwardDisplay').textContent=totalForward;
+    document.getElementById('reverseDisplay').textContent=totalReverse;
+}
+
+window.addEventListener('load',()=>{
+    ['particleCanvas','rateGraph','concGraph'].forEach(id=>{
+        const c=document.getElementById(id); c.width=c.offsetWidth||600;
+    });
+    updateTempUI(25);
+});
+window.addEventListener('resize', drawAll);
+</script>
+</body>
+</html>
